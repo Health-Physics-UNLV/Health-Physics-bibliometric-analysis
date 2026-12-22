@@ -1,7 +1,7 @@
 import pandas as pd
 import re
 
-file_path = r"C:\Users\FR\Desktop\yuan_updated.csv"
+file_path = r"C:\Users\FR\Desktop\3_affiliationcleaned_updated.csv"
 output_path = r"C:\Users\FR\Desktop\4_authorcleaned1.csv"
 
 df = pd.read_csv(file_path, encoding="utf-8-sig", dtype=str)
