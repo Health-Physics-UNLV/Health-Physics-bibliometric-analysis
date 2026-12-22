@@ -5,10 +5,10 @@ from decimal import Decimal, InvalidOperation
 from collections import Counter
 
 
-yuan_file = r"C:\Users\FR\Desktop\yuan1.csv"
+yuan_file = r"C:\Users\FR\Desktop\3_affiliationcleaned.csv"
 author_file = r"C:\Users\FR\Desktop\author1.csv"
 
-output_file = r"C:\Users\FR\Desktop\yuan_updated.csv"
+output_file = r"C:\Users\FR\Desktop\3_affiliationcleaned_updated.csv"
 unmatched_file = r"C:\Users\FR\Desktop\unmatched_author_changes.csv"
 conflict_file = r"C:\Users\FR\Desktop\NAAS\mapping_conflicts.csv"
 author_changecounts_file = r"C:\Users\FR\Desktop\author_changecounts.csv"
