@@ -13,7 +13,7 @@ library(scales)
 library(grid)
 
 input_file <- "8_final.csv"
-top_n <- 11
+top_n <- 10
 
 output_table <- "funder_statistics.csv"
 output_figure <- "funder_donut_chart.pdf"
@@ -26,6 +26,7 @@ df <- read_csv(
 
 
 df <- df %>%
+  filter(Year >= 2008, Year <= 2026) %>% #data from 2008-2026
   mutate(article_id = row_number())
 
 
@@ -79,6 +80,7 @@ funder_statistics_output <- funder_statistics %>%
 write_csv(funder_statistics_output, output_table)
 
 top_funder_data <- funder_statistics %>%
+  filter(funder != "University of Maryland") %>% # Exclude it because its recorded funding reflects Mass Spectrometry Center support.
   slice_head(n = top_n) %>%
   mutate(
     funder = factor(
@@ -88,7 +90,7 @@ top_funder_data <- funder_statistics %>%
   )
 
 remaining_statistics <- funder_statistics %>%
-  slice(-(1:top_n)) %>%
+  filter(!funder %in% as.character(top_funder_data$funder)) %>%
   summarise(
     remaining_sources = n(),
     remaining_records = sum(article_count),
@@ -162,12 +164,13 @@ library(scales)
 library(ggrepel)
 
 df <- read.csv(
-  "7_affiliationcleaned.csv",
+  "7_institutioncleaned.csv",
   stringsAsFactors = FALSE,
   check.names = FALSE
 )
 
 df <- df %>%
+  filter(Year >= 2008, Year <= 2026) %>%
   mutate(
     funded = !is.na(Funding_Details) & #If Funding Information Available
       str_trim(Funding_Details) != ""
@@ -383,20 +386,20 @@ publication_breaks <- seq(
   by = publication_step
 )
 
-
 # right y-axis: Annual Average Citations
-citation_step <- 10
+citation_step <- 20
+citation_max <- 100
 
-citation_max <- ceiling(
-  max(year_count$annual_avg_citations, na.rm = TRUE) /
-    citation_step
-) * citation_step
+citation_breaks <- seq(
+  0,
+  citation_max,
+  by = citation_step
+)
 
-if (citation_max == 0) {
-  citation_max <- citation_step
-}
-
+# Calculate the scale factor after setting both axis maxima
 scale_factor <- publication_max / citation_max
+
+
 
 # Equal tick intervals on both left and right y-axes
 n_intervals <- length(publication_breaks) - 1
@@ -1276,7 +1279,7 @@ library(plotly)
 library(htmlwidgets)
 
 df <- read.csv(
-  "C:/Users/FR/Desktop/6_fundercleaned.csv", #Change the name of Keywords to Author Keywords.
+  "C:/Users/FR/Desktop/8_final.csv", #Change the name of Keywords to Author Keywords.
   fileEncoding = "UTF-8",
   check.names = FALSE,
   stringsAsFactors = FALSE
@@ -1332,7 +1335,7 @@ M$Country <- country_data$Country[
 p <- threeFieldsPlot(
   M,
   fields = c("Country", "AU", "DE"), # DE = Author Keywords
-  n = c(5, 6, 10)
+  n = c(5, 5, 10)
 )
 
 p <- p %>%
@@ -1372,7 +1375,7 @@ library(ggplot2)
 library(grid)
 
 raw <- read_csv(
-  "C:/Users/FR/Desktop/7_affiliationcleaned.csv",
+  "C:/Users/FR/Desktop/7_institutioncleaned.csv",
   locale = locale(encoding = "UTF-8"),
   col_types = cols(EID = col_character()),
   show_col_types = FALSE
@@ -1493,7 +1496,7 @@ library(wordcloud)
 library(RColorBrewer)
 
 raw <- read_csv(
-  "C:/Users/FR/Desktop/7_affiliationcleaned.csv",
+  "C:/Users/FR/Desktop/7_institutioncleaned.csv",
   locale = locale(encoding = "UTF-8"),
   col_types = cols(EID = col_character()),
   show_col_types = FALSE
@@ -1520,16 +1523,25 @@ cat("Chemical word cloud field:", cas_field, "\n")
 
 # Split only by semicolons
 term_pairs <- function(field) {
-  df %>%
+  out <- df %>%
     transmute(EID, Year, term = as.character(.data[[field]])) %>%
     tidyr::separate_rows(term, sep = ";") %>%
     mutate(term = str_trim(term)) %>%
     dplyr::filter(!is.na(term), term != "") %>%
     distinct(EID, Year, term)
+  
+  # Remove generic terms from chemical analyses only
+  if (field %in% c(chemical_field, cas_field)) {
+    out <- out %>%
+      dplyr::filter(
+        !str_to_lower(term) %in% c("radioisotopes", "radioisotope")
+      )
+  }
+  return(out)
 }
 
 M <- bibliometrix::convert2df(
-  "C:/Users/FR/Desktop/7_affiliationcleaned.csv",
+  "C:/Users/FR/Desktop/7_institutioncleaned.csv",
   dbsource = "scopus",
   format = "csv",
   remove.duplicates = FALSE
@@ -1601,7 +1613,7 @@ run_evolution <- function(M, title, n = 500, minFreq = 3) {
     stop("No valid thematic evolution for ", title, ". Check minFreq and period counts.")
   }
   
-  p <- bibliometrix::plotThematicEvolution(nexus$Nodes, nexus$Edges, min.flow = 0) %>%
+  p <- bibliometrix::plotThematicEvolution(nexus$Nodes, nexus$Edges, min.flow = 0.05) %>%
     plotly::layout(
       title = list(text = title, x = 0.5, xanchor = "center",
                    font = list(family = "Arial", size = 24)),
@@ -1694,20 +1706,20 @@ nexus_keywords <- result_keywords$nexus
 p_keywords <- result_keywords$plot
 print(p_keywords)
 save_evolution(result_keywords,
-               #"C:/Users/FR/Desktop/keyword_thematic_evolution_nodes.csv",
-               #"C:/Users/FR/Desktop/keyword_thematic_evolution_edges.csv",
-               #"C:/Users/FR/Desktop/keyword_thematic_evolution_relationships.csv",
+               "C:/Users/FR/Desktop/keyword_thematic_evolution_nodes.csv",
+               "C:/Users/FR/Desktop/keyword_thematic_evolution_edges.csv",
+               "C:/Users/FR/Desktop/keyword_thematic_evolution_relationships.csv",
                "C:/Users/FR/Desktop/keyword_thematic_evolution.html")
 
 # Chemicals thematic evolution
 M_chem <- make_M(chemical_field)
 result_chem <- run_evolution(M_chem,
-                             "Thematic Evolution of Chemicals, 1958-2026", n = 250, minFreq = 3)
+                             "Thematic Evolution of Chemicals, 1958-2026", n = 500, minFreq = 3)
 nexus_chem <- result_chem$nexus
 p_chem <- result_chem$plot
 print(p_chem)
 save_evolution(result_chem,
-               #"C:/Users/FR/Desktop/chemical_thematic_evolution_nodes.csv",
-               #"C:/Users/FR/Desktop/chemical_thematic_evolution_edges.csv",
-               #"C:/Users/FR/Desktop/chemical_thematic_evolution_relationships.csv",
+               "C:/Users/FR/Desktop/chemical_thematic_evolution_nodes.csv",
+               "C:/Users/FR/Desktop/chemical_thematic_evolution_edges.csv",
+               "C:/Users/FR/Desktop/chemical_thematic_evolution_relationships.csv",
                "C:/Users/FR/Desktop/chemical_thematic_evolution.html")
